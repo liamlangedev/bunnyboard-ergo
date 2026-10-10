@@ -66,9 +66,10 @@ The copper logo (`G***`) was removed: it is decoration and cost board area.
 
 | | before | after |
 |---|---|---|
-| Board | 253.6 x 114.2 mm | **236.6 x 97.2 mm** |
+| Board | 253.6 x 114.2 mm | **236.6 x 87.2 mm** |
 | Margin (cap edge to board edge) | 10.5-12.5 mm | 4.0 mm |
 | Copper to edge (min) | - | 1.62 mm |
+| Thumb cluster (O/E keys) | 14 mm below A/U | 4 mm above A/U |
 
 ## specs and other stuff
 - powered by a Raspberry Pi Pico
@@ -86,7 +87,7 @@ the keyboard layout is almost identical to "The Uni" stenokeyboard, except for t
 ```
 ## how to get this keyboard
 1. get the pcb and solder the components
-   - PCB gerber located at "/keyboard/production/gerber.zip
+   - PCB gerber located at "/keyboard/production/gerber_ergo.zip
    - components needed:
      - 28 kailh v1 choc switches + keycaps (i got mine for $32 USD at chosfox!)
      - raspberry pi pico + header pins

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import os
 import sys
 
 import pcbnew
@@ -57,11 +58,15 @@ DY_RING = -1.1         # gemessen
 DY_PINKY = 8.8         # gemessen
 
 # Daumen-Cluster. Ruhepunkt Daumen liegt laut Messung 44.7 mm unter dem
-# Mittelfinger-Home; die innere Taste 4 mm hoeher (41.0). Die Extrataste
-# X1/X2 sitzt aussen-unten (STAGGER.md: dx -30, dy +55).
-THUMB_REST_DY = 44.7   # Taste 1 (A/E), Ruhepunkt
-THUMB_IN_DY = 41.0     # Taste 2 (O/U), 19 mm innen und 4 mm hoeher
-THUMB_EXTRA_DY = 55.0  # Extra X1/X2, aussen-unten
+# Mittelfinger-Home. Legende laut Firmware-Keymap (Reihe y=3):
+#   S23=N1  S24=A  S25=O  |  S26=E  S27=U  S28=N2
+# (die alten Kommentare "A/E resp. O/U" und "Extra X1/X2" bezogen sich auf
+# eine fruehere Designversion und sind korrigiert).
+THUMB_REST_DY = 44.7   # Aeussere Tasten N1/N2 (S23/S28), Ruhepunkt
+THUMB_IN_DY = 41.0     # Mittlere Tasten A/U (S24/S27), 19 mm innen, 4 hoeher
+THUMB_EXTRA_DY = 45.0  # Innerste Tasten O/E (S25/S26). War 55.0; User-Request
+                       # 2026-09-30: 10 mm nach oben -> 45.0. Die innersten
+                       # Tasten liegen jetzt 4 mm ueber A/U statt 14 darunter.
 # Drehung der Daumentasten zum Daumen hin (nach innen gekippt).
 #
 # Grenze ist die Kappenbreite: eine Choc-1u-Kappe ist 17.5 x 16.5 mm
@@ -172,10 +177,11 @@ def target_positions() -> dict[str, tuple[float, float, float]]:
 
     # Daumenreihe, an den Mittelfingerspalten verankert. Quell-x der Daumen
     # deckt sich mit der Mittelfingerspalte (73.08 links, 206.08 rechts).
-    # Je Hand drei Tasten, relativ zur Mittelfingerspalte:
-    #   Taste 1 (A/E, Ruhepunkt)  dx 0     dy +45.0
-    #   Taste 2 (O/U)             dx +/-19 dy +41.0   (19 mm innen, 4 hoch)
-    #   Extra (X1/X2)             dx +/-38 dy +55.0   (aussen-unten)
+    # Je Hand drei Tasten, relativ zur Mittelfingerspalte (Keymap-Legende):
+    #   N1/N2 (aussen)            dx 0      dy THUMB_REST_DY (44.7)
+    #   A/U (mitte)               dx +/-19  dy THUMB_IN_DY    (41.0)
+    #   O/E (innen)               dx +/-38  dy THUMB_EXTRA_DY (45.0, 2026-09-30
+    #                                       von 55.0 auf User-Wunsch 10 mm hoch)
     # Quelle: measure/STAGGER.md, Abschnitt "Daumen-Cluster".
     # Vorher waren S23/S25 bzw. S28/S26 vertauscht: S23 stand auf 41 statt 45,
     # S25 auf 44.7 statt 55 - die Stufe sass an der falschen Taste.
@@ -204,6 +210,51 @@ def target_positions() -> dict[str, tuple[float, float, float]]:
     out["S27"] = (mid_r + DX_MIDDLE - 19.0, THUMB_IN_DY, +THUMB_ROT)
     out["S28"] = (mid_r + DX_MIDDLE, THUMB_REST_DY, +THUMB_ROT)
     return out
+
+
+def add_plant_silk(board, svg_path: str, cx: float = 0.0, cy: float = 42.5,
+                   size: float = 16.0) -> int:
+    """Pflanzen-Logo als weisse Silkscreen-Polygone zwischen den Daumenreihen.
+
+    Quelle tools/plant-1573.svg (viewBox 256x256, y wie KiCad nach unten).
+    Skaliert auf `size` mm, zentriert bei (cx, cy). 2026-09-30 auf User-
+    Wunsch 5 mm nach oben (47.5 -> 42.5).
+    """
+    if not os.path.exists(svg_path):
+        print(f"plant-svg fehlt ({svg_path}) - Logo uebersprungen")
+        return 0
+    from svgelements import SVG, Path, Polygon, Polyline
+    doc = SVG.parse(svg_path)
+    polys = []
+    for elem in doc.elements():
+        if isinstance(elem, (Path, Polygon, Polyline)):
+            if hasattr(elem, "as_points"):
+                pts = [(p.x, p.y) for p in elem.as_points()]
+            else:
+                pts = [(p.x, p.y) for p in elem.points]
+            if len(pts) >= 3:
+                polys.append(pts)
+    scale = size / 256.0
+    count = 0
+    for pts in polys:
+        ps = pcbnew.SHAPE_POLY_SET()
+        ps.NewOutline()
+        for xs, ys in pts:
+            ps.Append(pcbnew.FromMM(cx + (xs - 128.0) * scale),
+                      pcbnew.FromMM(cy + (ys - 128.0) * scale))
+        ps.Outline(0).SetClosed(True)
+        shape = pcbnew.PCB_SHAPE(board)
+        shape.SetShape(pcbnew.SHAPE_T_POLY)
+        shape.SetPolyShape(ps)
+        shape.SetLayer(pcbnew.F_SilkS)
+        shape.SetWidth(0)
+        try:
+            shape.SetFillMode(pcbnew.FILLED_SHAPE)
+        except AttributeError:
+            pass
+        board.Add(shape)
+        count += 1
+    return count
 
 
 def net_snapshot(board) -> dict[str, tuple[int, int]]:
@@ -353,20 +404,24 @@ def main() -> None:
         mb = mcu.GetBoundingBox(False, False)
         by0 = min(by0, pcbnew.ToMM(mb.GetTop()) - EDGE_MARGIN)
         by1 = max(by1, pcbnew.ToMM(mb.GetBottom()) + EDGE_MARGIN)
-    # Fase nur an den AUSSEN-Ecken (konvex). Der Uebergang Bank->Zunge ist
-    # eine Innenecke (konkav): dort schneidet eine Fase Material weg, das
-    # die Ecke traegt, und erzeugt einen sichtbaren Knick. P5/P6 und
-    # P11/P12 laufen daher rechtwinklig.
+    # Fase an den AUSSEN-Ecken (konvex, F) und 45°-Fase an den INNEN-Ecken
+    # (konkav, C): der Uebergang Zunge->Bank wird als schraeges Dreieck
+    # aufgefuellt (Material HINZU, nicht weg) — die Kante laeuft vom
+    # schmalen Zungenrand 45° auf die breite Bankkante (User-Request
+    # 2026-09-30: "Dreieck vom kleinen auf gross", kein Abschneiden).
     #   Aussen: (bx0,by0) (bx1,by0) (bx1,by1) (bx0,by1) sowie die beiden
     #           Zungen-Enden (zx1,zy1) (zx0,zy1)
-    #   Innen : (zx1,by1) und (zx0,by1) - ohne Fase
+    #   Innen : (zx1,by1) und (zx0,by1) mit auswaerts-gefuellter C-Fase
+    C = 4.0
     poly = [
         (bx0 + F, by0), (bx1 - F, by0), (bx1, by0 + F),
         (bx1, by1 - F), (bx1 - F, by1),
-        (zx1, by1),                     # Innenecke rechts, rechtwinklig
-        (zx1, zy1 - F), (zx1 - F, zy1),  # Aussenecke Zungenende rechts
-        (zx0 + F, zy1), (zx0, zy1 - F),  # Aussenecke Zungenende links
-        (zx0, by1),                     # Innenecke links, rechtwinklig
+        (zx1 + C, by1),                     # Innenecke rechts: Dreieck aufwaerts
+        (zx1, by1 + C),
+        (zx1, zy1 - F), (zx1 - F, zy1),     # Aussenecke Zungenende rechts
+        (zx0 + F, zy1), (zx0, zy1 - F),     # Aussenecke Zungenende links
+        (zx0, by1 + C),
+        (zx0 - C, by1),                     # Innenecke links: Dreieck aufwaerts
         (bx0 + F, by1), (bx0, by1 - F), (bx0, by0 + F),
     ]
     # Alten Umriss entfernen, neuen als geschlossene Polylinie anlegen.
@@ -388,6 +443,10 @@ def main() -> None:
     board.Add(shape)
     print(f"umriss neu: {len(poly)} Punkte, "
           f"{bx1-bx0:.1f} x {zy1-by0:.1f} mm")
+
+    plant = add_plant_silk(board, os.path.join(os.path.dirname(__file__),
+                                               "plant-1573.svg"))
+    print(f"plant-silk: {plant} Polygone")
 
     # Logo entfernen, BEVOR die Tracks geloescht werden. Beide Remove()-
     # Aufrufe invalidieren den SWIG-Footprint-Handle fuer alle danach
