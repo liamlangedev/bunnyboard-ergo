@@ -12,7 +12,7 @@ Two candidates were compared (`tools/vergleich_pitch.py`):
 
 | | Pinky-Index | Ring-Middle cap gap |
 |---|---|---|
-| V1 fingertip (Wacom dx) | 56.0 mm | **0.5 mm** |
+| V1 fingertip (gemessene dx) | 56.0 mm | **0.5 mm** |
 | V2 19 mm switch grid | 57.0 mm | **4.0 mm** |
 
 V1 is rejected: a 0.5 mm gap between the Ring and Middle caps means a
@@ -85,6 +85,24 @@ the keyboard layout is almost identical to "The Uni" stenokeyboard, except for t
 '-------| # | A | O |    | E | U | # |-----------'
         '----------------------------'
 ```
+## switch diagnostics (S1..S28)
+`firmware/keymaps/matrix_test` is the normal steno layout plus a diagnostic
+channel: every switch S1..S28 is exposed as one button of a virtual USB
+joystick. No joystick hardware is involved - the Pico presents it over USB so
+that a host program can read raw switch state without root privileges.
+
+    qmk flash -kb bunnyboard -km matrix_test
+    tools/bunnytest.py
+
+`bunnytest.py` prints the PCB designator, matrix position and the currently
+held set on every press and release. It uses Linux evdev only (no pip
+packages) and reads the joystick interface, which is in the `input` group;
+the steno serial port is root/dialout and therefore not usable without sudo.
+
+Mapping (from the PCB netlist): row 0 col 0..10 = S1..S11, row 1 col 0..10 =
+S12..S22, row 2 col 2..7 = S23..S28. The joystick interface exists only in
+this keymap; `snipchu` is unchanged.
+
 ## how to get this keyboard
 1. get the pcb and solder the components
    - PCB gerber located at "/keyboard/production/gerber_ergo.zip

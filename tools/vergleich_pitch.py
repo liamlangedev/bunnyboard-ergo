@@ -14,7 +14,7 @@ GAP = 120.0
 SW = 15.0
 
 VARIANTS = [
-    ("V1 Kuppenmass (Wacom dx)",
+    ("V1 Kuppenmass (gemessene dx)",
      {"index": -20.3, "middle": 0.0, "ring": 15.5, "pinky": 35.7}),
     ("V2 19-mm-Tastenraster",
      {"index": -19.0, "middle": 0.0, "ring": 19.0, "pinky": 38.0}),

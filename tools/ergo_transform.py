@@ -6,7 +6,7 @@ bitgleich. Geaendert werden ausschliesslich die (x, y, rot)-Werte der 28
 Switch-Footprints, der 28 Dioden und des Pico.
 
 Datenquelle: measure/STAGGER.md aus dem Schwesterprojekt steno-hardware
-(n=12 Haende, Wacom PTH-660, rotationskorrigiert). Werte sind dx/dy relativ
+(n=12 Haende, digitalisiert, rotationskorrigiert). Werte sind dx/dy relativ
 zum Mittelfinger-Home, +y zeigt zum Koerper.
 
     Finger   dx      dy
@@ -34,7 +34,7 @@ import pcbnew
 # --- Ergo-Geometrie ------------------------------------------------------
 # Zwei Groessen, die nicht verwechselt werden duerfen:
 #
-#  * dx aus der Wacom-Messung = FINGERKUPPEN-Positionen (n=12 Haende).
+#  * dx aus der Vermessung = FINGERKUPPEN-Positionen (n=12 Haende).
 #    Spanne Pinky->Index dort: 56.0 mm.
 #  * Spalten-Pitch eines Tastenboards = 19.0 mm (Choc-Standard, und exakt
 #    der Wert in Bunnys eigenem steno.kicad_pcb: alle 5 Spalten 19.00).

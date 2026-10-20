@@ -10,9 +10,10 @@
         "command": false,
         "console": false,
         "extrakey": true,
-        "mousekey": true,
+        "mousekey": false,
         "nkro": true,
-        "steno": true
+        "steno": true,
+        "joystick": false
     },
     "matrix_pins": {
         "cols": ["GP1", "GP2", "GP12", "GP13", "GP14", "GP16", "GP17", "GP18", "GP26", "GP27", "GP28"],
