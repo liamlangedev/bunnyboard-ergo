@@ -1,5 +1,4 @@
 # bunnyboard
-this is a custom stenography keyboard i built with [hackclub's onboard grant](https://onboard.hackclub.com)!
 
 ## ergo variant (working copy)
 This tree contains a transformed variant of the original bunnyboard: the same
